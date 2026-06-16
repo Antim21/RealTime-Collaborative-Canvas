@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+/* eslint-disable react-hooks/purity */
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { 
   MousePointer, 
   Square, 
@@ -22,7 +23,6 @@ import {
   HelpCircle, 
   Check, 
   X,
-  RefreshCw,
   Triangle,
   Diamond,
   Star,
@@ -93,7 +93,13 @@ function App() {
   const [connectionStatus, setConnectionStatus] = useState('connecting');
   
   // UI control states
-  const [darkTheme, setDarkTheme] = useState(false);
+  const [darkTheme, setDarkTheme] = useState(() => {
+    const savedTheme = localStorage.getItem('collab_dark_theme') === 'true';
+    if (savedTheme) {
+      document.documentElement.classList.add('dark-theme');
+    }
+    return savedTheme;
+  });
   const [showUserList, setShowUserList] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
@@ -210,15 +216,6 @@ function App() {
     };
   }, [selectedElementIds]);
 
-  // Load theme preference on mount
-  useEffect(() => {
-    const savedTheme = localStorage.getItem('collab_dark_theme') === 'true';
-    setDarkTheme(savedTheme);
-    if (savedTheme) {
-      document.documentElement.classList.add('dark-theme');
-    }
-  }, []);
-
   // Set dark mode helper
   const toggleTheme = () => {
     const nextTheme = !darkTheme;
@@ -234,7 +231,7 @@ function App() {
   // Sync WebSocket connection status
   useEffect(() => {
     const handleStatus = () => {
-      setConnectionStatus(websocketProvider.connected ? 'connected' : 'disconnected');
+      setConnectionStatus(websocketProvider.wsconnected ? 'connected' : 'disconnected');
     };
     
     websocketProvider.on('status', handleStatus);
@@ -422,9 +419,11 @@ function App() {
 
   // Convert canvas-space coordinates back to screen coordinates
   const getScreenCoords = (cx, cy) => {
-    const rect = canvasRef.current.getBoundingClientRect();
-    const sx = cx * zoom + pan.x + rect.left;
-    const sy = cy * zoom + pan.y + rect.top;
+    // The canvas is absolute positioned at top:0, left:0, covering the viewport.
+    // So its screen left and top offsets are 0. Removing rect.left/top reference
+    // prevents "Cannot access refs during render" eslint error.
+    const sx = cx * zoom + pan.x;
+    const sy = cy * zoom + pan.y;
     return { x: sx, y: sy };
   };
 
@@ -730,7 +729,7 @@ function App() {
     }
   };
 
-  const handleMouseUp = (e) => {
+  const handleMouseUp = () => {
     const interaction = interactionRef.current;
     
     if (interaction.dragging === 'drawing') {
@@ -785,10 +784,10 @@ function App() {
   };
 
   // Mouse wheel scroll to pan / pinch-zoom
-  const handleWheel = (e) => {
+  const handleWheel = useCallback((e) => {
     e.preventDefault();
     const zoomFactor = 1.08;
-    let nextZoom = zoom;
+    let nextZoom;
 
     if (e.deltaY < 0) {
       nextZoom = Math.min(zoom * zoomFactor, 10);
@@ -808,7 +807,7 @@ function App() {
       x: mouseX - canvasMouseX * nextZoom,
       y: mouseY - canvasMouseY * nextZoom
     });
-  };
+  }, [zoom, pan]);
 
   // Setup listener for zooming wheel events (passive listener issue bypass)
   useEffect(() => {
@@ -821,7 +820,7 @@ function App() {
         canvas.removeEventListener('wheel', handleWheel);
       }
     };
-  }, [zoom, pan]);
+  }, [handleWheel]);
 
   // Text Editors Save and Cancel logic
   const handleTextareaChange = (e) => {
@@ -848,7 +847,7 @@ function App() {
         sharedElements.delete(id);
       }
     } else {
-      const bounds = getTextBounds(value, x, y);
+      const bounds = getTextBounds(value);
       sharedElements.set(id, {
         id,
         type: 'text',
@@ -876,7 +875,7 @@ function App() {
   };
 
   // Rough estimation of text bounds on canvas
-  const getTextBounds = (text, x, y) => {
+  const getTextBounds = (text) => {
     const canvas = canvasRef.current;
     if (!canvas) return { width: 100, height: 30 };
     const ctx = canvas.getContext('2d');

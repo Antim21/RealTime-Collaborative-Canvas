@@ -54,10 +54,32 @@ export const ydoc = new Y.Doc();
 export const indexeddbProvider = new IndexeddbPersistence(roomName, ydoc);
 
 // Initialize remote WebSocket synchronization
-// Resolves to local server during dev, supports environment variable config, and falls back to a public Yjs demo sync server for Netlify deployment
-const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-const defaultWsUrl = isLocal ? 'ws://127.0.0.1:1234' : 'wss://demos.yjs.dev';
-const wsUrl = import.meta.env.VITE_WS_SERVER_URL || defaultWsUrl;
+// Resolves dynamically to the local IP/hostname on port 1234 during local development
+// (which allows other devices on the same Wi-Fi network to connect), supports
+// environment variable configuration, and falls back to a public Yjs demo sync server for production/Netlify.
+const getWsUrl = () => {
+  if (import.meta.env.VITE_WS_SERVER_URL) {
+    return import.meta.env.VITE_WS_SERVER_URL;
+  }
+
+  const hostname = window.location.hostname;
+  
+  // Detect local development (localhost, loopback, private Wi-Fi IPs, or mDNS .local domains)
+  const isLocalhost = hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1';
+  const isPrivateIp = hostname.startsWith('192.168.') || 
+                      hostname.startsWith('10.') || 
+                      (hostname.startsWith('172.') && (parseInt(hostname.split('.')[1], 10) >= 16 && parseInt(hostname.split('.')[1], 10) <= 31));
+  const isLocalDomain = hostname.endsWith('.local');
+
+  if (isLocalhost || isPrivateIp || isLocalDomain) {
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    return `${protocol}//${hostname}:1234`;
+  }
+
+  return 'wss://demos.yjs.dev';
+};
+
+const wsUrl = getWsUrl();
 
 export const websocketProvider = new WebsocketProvider(wsUrl, roomName, ydoc);
 
