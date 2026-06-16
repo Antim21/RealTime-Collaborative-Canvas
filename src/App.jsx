@@ -28,7 +28,8 @@ import {
   Star,
   Hexagon,
   Pentagon,
-  RectangleHorizontal
+  RectangleHorizontal,
+  Zap
 } from 'lucide-react';
 import { 
   sharedElements, 
@@ -43,6 +44,7 @@ import {
   drawElement, 
   drawGrid, 
   drawSelectionOutline, 
+  drawLaserTrail,
   hitTestElement, 
   getResizeHandles, 
   getElementBounds 
@@ -102,6 +104,13 @@ function App() {
 
   // Hover element tracking (for smart drag cursor)
   const [hoverHit, setHoverHit] = useState(false);
+
+  // Laser pointer: own trail, remote trails, RAF handle
+  const laserTrailRef = useRef([]); // [{x, y, t}]
+  const remoteLasersRef = useRef({}); // { clientID: { trail: [...], color: '#hex' } }
+  const laserRafRef = useRef(null);
+  // Always hold latest renderCanvas fn so the RAF loop can call it
+  const renderCanvasFnRef = useRef(null);
 
   // Lobby States
   const [hasJoined, setHasJoined] = useState(() => {
@@ -259,6 +268,7 @@ function App() {
     const handleAwarenessChange = () => {
       const states = awareness.getStates();
       const users = [];
+      const remoteLasers = {};
       states.forEach((state, clientID) => {
         if (clientID !== awareness.clientID && state.user) {
           users.push({
@@ -267,10 +277,18 @@ function App() {
             color: state.user.color,
             cursor: state.user.cursor
           });
+          // Capture remote laser trails (ephemeral, stored in ref not state)
+          if (state.laser && state.laser.trail && state.laser.trail.length > 0) {
+            remoteLasers[clientID] = {
+              trail: state.laser.trail,
+              color: state.user.color || '#ff3333'
+            };
+          }
         }
       });
       setConnectedUsers(users);
       setActiveUserCount(states.size);
+      remoteLasersRef.current = remoteLasers;
     };
 
     handleAwarenessChange();
@@ -314,8 +332,26 @@ function App() {
       }
     });
 
+    // ── Laser trails ──────────────────────────────────────────
+    // Own trail
+    if (laserTrailRef.current.length > 0) {
+      drawLaserTrail(ctx, laserTrailRef.current, '#ff3333');
+    }
+    // Remote users' trails
+    Object.values(remoteLasersRef.current).forEach(({ trail, color }) => {
+      if (trail && trail.length > 0) {
+        drawLaserTrail(ctx, trail, color);
+      }
+    });
+    // ─────────────────────────────────────────────────────────
+
     ctx.restore();
   }, [elements, pan, zoom, selectedElementIds, darkTheme, editingText]);
+
+  // Keep renderCanvasFnRef always pointing at the latest renderCanvas
+  useEffect(() => {
+    renderCanvasFnRef.current = renderCanvas;
+  });
 
   // Handle Resize of canvas viewport element
   useEffect(() => {
@@ -347,6 +383,34 @@ function App() {
   useEffect(() => {
     renderCanvas();
   }, [renderCanvas]);
+
+  // Laser RAF loop: runs while laser tool is active (or while trail is still fading)
+  useEffect(() => {
+    if (activeTool !== 'laser') return;
+
+    const FADE_MS = 2000;
+    let rafId = null;
+
+    const animate = () => {
+      const now = Date.now();
+      // Prune expired points from own trail
+      laserTrailRef.current = laserTrailRef.current.filter(p => now - p.t < FADE_MS);
+      // Re-render via latest renderCanvas
+      renderCanvasFnRef.current?.();
+      // Keep looping while there are still points or tool is still active
+      rafId = requestAnimationFrame(animate);
+    };
+
+    rafId = requestAnimationFrame(animate);
+    laserRafRef.current = rafId;
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      laserRafRef.current = null;
+      // Clear awareness laser state when leaving tool
+      awareness.setLocalStateField('laser', null);
+    };
+  }, [activeTool]);
 
   // Convert screen coordinates to canvas-space coordinates
   const getCanvasCoords = (clientX, clientY) => {
@@ -505,6 +569,22 @@ function App() {
       color: userColor,
       cursor: { x: canvasPoint.x, y: canvasPoint.y }
     });
+
+    // ── Laser pointer: add point to trail on every move ────────
+    if (activeTool === 'laser') {
+      const now = Date.now();
+      laserTrailRef.current.push({ x: canvasPoint.x, y: canvasPoint.y, t: now });
+      // Cap trail length to prevent memory creep
+      if (laserTrailRef.current.length > 200) {
+        laserTrailRef.current = laserTrailRef.current.slice(-200);
+      }
+      // Share last 40 points via awareness (collaborative laser)
+      awareness.setLocalStateField('laser', {
+        trail: laserTrailRef.current.slice(-40)
+      });
+      return; // laser doesn't drag or interact with shapes
+    }
+    // ──────────────────────────────────────────────────────────
 
     // Update hover hit for smart drag cursor feedback
     if (!interaction.dragging) {
@@ -937,7 +1017,7 @@ function App() {
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
         onDoubleClick={handleDoubleClick}
-        style={{ cursor: spacePressed ? 'grabbing' : (hoverHit && activeTool !== 'eraser' && activeTool !== 'pencil') ? 'move' : activeTool === 'select' ? 'default' : 'crosshair' }}
+        style={{ cursor: spacePressed ? 'grabbing' : activeTool === 'laser' ? 'none' : (hoverHit && activeTool !== 'eraser' && activeTool !== 'pencil') ? 'move' : activeTool === 'select' ? 'default' : 'crosshair' }}
       >
         <canvas ref={canvasRef} />
       </div>
@@ -1127,6 +1207,17 @@ function App() {
           title="Rounded Rectangle"
         >
           <RectangleHorizontal />
+        </button>
+
+        <div className="panel-divider" />
+
+        {/* Laser Pointer */}
+        <button 
+          className={`tool-btn laser-btn ${activeTool === 'laser' ? 'active' : ''}`}
+          onClick={() => setActiveTool('laser')}
+          title="Laser Pointer (K)"
+        >
+          <Zap />
         </button>
 
         <div className="panel-divider" />

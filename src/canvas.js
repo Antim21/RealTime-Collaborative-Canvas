@@ -460,3 +460,92 @@ export function drawSelectionOutline(ctx, element, zoom) {
   }
   ctx.restore();
 }
+
+/**
+ * Draw an Excalidraw-style laser pointer trail.
+ * Trail is an array of { x, y, t } where t is Date.now() timestamp.
+ * Points fade out over FADE_MS milliseconds.
+ * baseColor is a CSS hex color string (e.g. '#ff4444').
+ */
+export function drawLaserTrail(ctx, trail, baseColor = '#ff3333') {
+  if (!trail || trail.length < 1) return;
+
+  const FADE_MS = 2000;
+  const now = Date.now();
+
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.setLineDash([]);
+
+  // Parse base color to r,g,b for rgba() usage
+  // Supports #rrggbb format
+  let r = 255, g = 51, b = 51;
+  if (baseColor && baseColor.startsWith('#') && baseColor.length === 7) {
+    r = parseInt(baseColor.slice(1, 3), 16);
+    g = parseInt(baseColor.slice(3, 5), 16);
+    b = parseInt(baseColor.slice(5, 7), 16);
+  }
+
+  // Draw each segment with per-point alpha decay
+  for (let i = 1; i < trail.length; i++) {
+    const p0 = trail[i - 1];
+    const p1 = trail[i];
+
+    const age = now - p1.t;
+    const alpha = Math.max(0, 1 - age / FADE_MS);
+    if (alpha <= 0.01) continue;
+
+    ctx.beginPath();
+    ctx.moveTo(p0.x, p0.y);
+    ctx.lineTo(p1.x, p1.y);
+
+    // Inner bright core
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = `rgba(${r},${g},${b},${alpha})`;
+    ctx.shadowColor = `rgba(${r},${g},${b},${alpha * 0.9})`;
+    ctx.shadowBlur = 10 * alpha;
+    ctx.stroke();
+
+    // Outer soft halo
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = `rgba(${r},${g},${b},${alpha * 0.18})`;
+    ctx.shadowBlur = 0;
+    ctx.stroke();
+  }
+
+  // Draw the hot glowing dot at the very latest point
+  if (trail.length > 0) {
+    const latest = trail[trail.length - 1];
+    const headAge = now - latest.t;
+    const headAlpha = Math.max(0, 1 - headAge / FADE_MS);
+
+    if (headAlpha > 0.01) {
+      // Outer ring glow
+      ctx.beginPath();
+      ctx.arc(latest.x, latest.y, 9, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(${r},${g},${b},${headAlpha * 0.2})`;
+      ctx.shadowColor = `rgba(${r},${g},${b},${headAlpha})`;
+      ctx.shadowBlur = 20 * headAlpha;
+      ctx.fill();
+
+      // Inner dot
+      ctx.beginPath();
+      ctx.arc(latest.x, latest.y, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255,255,255,${headAlpha * 0.95})`;
+      ctx.shadowColor = `rgba(${r},${g},${b},1)`;
+      ctx.shadowBlur = 15 * headAlpha;
+      ctx.fill();
+
+      // Hot core
+      ctx.beginPath();
+      ctx.arc(latest.x, latest.y, 2, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(${r},${g},${b},${headAlpha})`;
+      ctx.shadowBlur = 0;
+      ctx.fill();
+    }
+  }
+
+  ctx.restore();
+}
+
