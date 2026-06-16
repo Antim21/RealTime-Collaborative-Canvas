@@ -121,10 +121,13 @@ canvas {
   transform: translateX(-50%);
   height: 54px;
   padding: 6px 10px;
-  max-width: 90vw;
+  /* Reserve ~250px for the status panel on the right */
+  max-width: calc(100vw - 500px);
+  min-width: 200px;
   overflow-x: auto;
   scrollbar-width: none; /* Firefox */
-  flex-shrink: 0;
+  white-space: nowrap;
+  z-index: 20;
 }
 .top-toolbar::-webkit-scrollbar {
   display: none; /* Chrome/Safari */
@@ -139,6 +142,7 @@ canvas {
   width: 210px;
   gap: 16px;
   padding: 18px;
+  z-index: 15;
 }
 
 /* Status Panel (Top Right) */
@@ -148,6 +152,7 @@ canvas {
   height: 54px;
   padding: 6px 12px;
   gap: 12px;
+  z-index: 20;
 }
 
 /* Action/Undo Redo Panel (Bottom Left) */
@@ -156,6 +161,7 @@ canvas {
   left: 18px;
   height: 48px;
   padding: 4px 8px;
+  z-index: 15;
 }
 
 /* Zoom/Pan Panel (Bottom Right) */
@@ -164,7 +170,9 @@ canvas {
   right: 18px;
   height: 48px;
   padding: 4px 8px;
+  z-index: 15;
 }
+
 
 /* Toolbar Buttons */
 .tool-btn {

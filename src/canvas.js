@@ -464,22 +464,19 @@ export function drawSelectionOutline(ctx, element, zoom) {
 /**
  * Draw an Excalidraw-style laser pointer trail.
  * Trail is an array of { x, y, t } where t is Date.now() timestamp.
- * Points fade out over FADE_MS milliseconds.
- * baseColor is a CSS hex color string (e.g. '#ff4444').
+ * Uses layered strokes (no shadowBlur) for smooth, performant animation.
  */
 export function drawLaserTrail(ctx, trail, baseColor = '#ff3333') {
-  if (!trail || trail.length < 1) return;
+  if (!trail || trail.length < 2) return;
 
   const FADE_MS = 2000;
   const now = Date.now();
 
-  ctx.save();
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.setLineDash([]);
+  // Filter to only still-visible points
+  const pts = trail.filter(p => now - p.t < FADE_MS);
+  if (pts.length < 2) return;
 
-  // Parse base color to r,g,b for rgba() usage
-  // Supports #rrggbb format
+  // Parse hex color → r,g,b
   let r = 255, g = 51, b = 51;
   if (baseColor && baseColor.startsWith('#') && baseColor.length === 7) {
     r = parseInt(baseColor.slice(1, 3), 16);
@@ -487,65 +484,74 @@ export function drawLaserTrail(ctx, trail, baseColor = '#ff3333') {
     b = parseInt(baseColor.slice(5, 7), 16);
   }
 
-  // Draw each segment with per-point alpha decay
-  for (let i = 1; i < trail.length; i++) {
-    const p0 = trail[i - 1];
-    const p1 = trail[i];
+  ctx.save();
+  ctx.lineCap  = 'round';
+  ctx.lineJoin = 'round';
+  ctx.setLineDash([]);
 
-    const age = now - p1.t;
-    const alpha = Math.max(0, 1 - age / FADE_MS);
-    if (alpha <= 0.01) continue;
+  // Three layers: outer glow → mid bloom → bright core
+  // Each layer uses the same path but different width + alpha multiplier.
+  // No shadowBlur = no flicker, stays 60fps.
+  const layers = [
+    { lineWidth: 14, alphaScale: 0.10 }, // wide soft outer halo
+    { lineWidth:  6, alphaScale: 0.35 }, // mid bloom
+    { lineWidth:  2.5, alphaScale: 1.00 }, // crisp bright core
+  ];
 
-    ctx.beginPath();
-    ctx.moveTo(p0.x, p0.y);
-    ctx.lineTo(p1.x, p1.y);
+  layers.forEach(({ lineWidth, alphaScale }) => {
+    for (let i = 1; i < pts.length; i++) {
+      const p0 = pts[i - 1];
+      const p1 = pts[i];
 
-    // Inner bright core
-    ctx.lineWidth = 2.5;
-    ctx.strokeStyle = `rgba(${r},${g},${b},${alpha})`;
-    ctx.shadowColor = `rgba(${r},${g},${b},${alpha * 0.9})`;
-    ctx.shadowBlur = 10 * alpha;
-    ctx.stroke();
+      // t = 1 at newest, 0 at oldest → ease-out so head stays bright longer
+      const age  = now - p1.t;
+      const t    = 1 - age / FADE_MS;
+      const alpha = Math.pow(t, 0.55) * alphaScale; // ease-out curve
 
-    // Outer soft halo
-    ctx.lineWidth = 7;
-    ctx.strokeStyle = `rgba(${r},${g},${b},${alpha * 0.18})`;
-    ctx.shadowBlur = 0;
-    ctx.stroke();
-  }
+      if (alpha < 0.005) continue;
 
-  // Draw the hot glowing dot at the very latest point
-  if (trail.length > 0) {
-    const latest = trail[trail.length - 1];
-    const headAge = now - latest.t;
-    const headAlpha = Math.max(0, 1 - headAge / FADE_MS);
-
-    if (headAlpha > 0.01) {
-      // Outer ring glow
       ctx.beginPath();
-      ctx.arc(latest.x, latest.y, 9, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(${r},${g},${b},${headAlpha * 0.2})`;
-      ctx.shadowColor = `rgba(${r},${g},${b},${headAlpha})`;
-      ctx.shadowBlur = 20 * headAlpha;
-      ctx.fill();
-
-      // Inner dot
-      ctx.beginPath();
-      ctx.arc(latest.x, latest.y, 4.5, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(255,255,255,${headAlpha * 0.95})`;
-      ctx.shadowColor = `rgba(${r},${g},${b},1)`;
-      ctx.shadowBlur = 15 * headAlpha;
-      ctx.fill();
-
-      // Hot core
-      ctx.beginPath();
-      ctx.arc(latest.x, latest.y, 2, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(${r},${g},${b},${headAlpha})`;
-      ctx.shadowBlur = 0;
-      ctx.fill();
+      ctx.moveTo(p0.x, p0.y);
+      ctx.lineTo(p1.x, p1.y);
+      ctx.lineWidth   = lineWidth;
+      ctx.strokeStyle = `rgba(${r},${g},${b},${alpha})`;
+      ctx.stroke();
     }
+  });
+
+  // Hot dot at the head — 4 concentric circles, no shadow needed
+  const latest   = pts[pts.length - 1];
+  const headAge  = now - latest.t;
+  const headT    = Math.max(0, 1 - headAge / FADE_MS);
+  const headAlpha = Math.pow(headT, 0.55);
+
+  if (headAlpha > 0.02) {
+    // Ring glow
+    ctx.beginPath();
+    ctx.arc(latest.x, latest.y, 11, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(${r},${g},${b},${headAlpha * 0.12})`;
+    ctx.fill();
+
+    // Mid bloom
+    ctx.beginPath();
+    ctx.arc(latest.x, latest.y, 6, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(${r},${g},${b},${headAlpha * 0.35})`;
+    ctx.fill();
+
+    // White-hot inner dot
+    ctx.beginPath();
+    ctx.arc(latest.x, latest.y, 3.5, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(255,255,255,${headAlpha * 0.95})`;
+    ctx.fill();
+
+    // Saturated center point
+    ctx.beginPath();
+    ctx.arc(latest.x, latest.y, 1.8, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(${r},${g},${b},${headAlpha})`;
+    ctx.fill();
   }
 
   ctx.restore();
 }
+
 
