@@ -1,0 +1,611 @@
+/* Design System Variables */
+:root {
+  /* Light Theme - Cream / Pastel Teal Green */
+  --bg-color: #fdfbf7;
+  --bg-grid-color: #f4efe6;
+  --text-color: #2c3e3b;
+  --text-muted: #5e726f;
+  --panel-bg: rgba(255, 255, 255, 0.95);
+  --panel-border: #dcd7cd;
+  --panel-shadow: 0 4px 20px rgba(139, 131, 115, 0.15);
+  
+  /* Accent Pastel Teal */
+  --accent-color: #4da89b;
+  --accent-light: #d8f1ed;
+  --accent-hover: #3f9084;
+  --active-bg: #e6f4f1;
+  --border-color: #cdc7bd;
+  --danger-color: #e58b8b;
+  --danger-light: #fbebeb;
+
+  /* Typography */
+  --font-ui: 'Quicksand', sans-serif;
+  --font-canvas: 'Patrick Hand', cursive;
+
+  /* Transition timings */
+  --transition-speed: 0.2s;
+}
+
+/* Dark Mode Variables */
+:root.dark-theme {
+  --bg-color: #121314;
+  --bg-grid-color: #1c1d1e;
+  --text-color: #e3e8e7;
+  --text-muted: #94a5a2;
+  --panel-bg: rgba(25, 27, 28, 0.95);
+  --panel-border: #2c2f30;
+  --panel-shadow: 0 4px 25px rgba(0, 0, 0, 0.5);
+  
+  --accent-color: #58bfb0;
+  --accent-light: #1c3834;
+  --accent-hover: #6ad6c6;
+  --active-bg: #21403b;
+  --border-color: #3b3f40;
+  --danger-color: #ef9a9a;
+  --danger-light: #3d2323;
+}
+
+/* Reset and Layout */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body, html {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: var(--font-ui);
+  background-color: var(--bg-color);
+  color: var(--text-color);
+  user-select: none;
+  transition: background-color var(--transition-speed), color var(--transition-speed);
+}
+
+#root {
+  width: 100vw;
+  height: 100vh;
+  position: relative;
+  display: flex;
+  overflow: hidden;
+}
+
+/* App Container */
+.app-container {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* Canvas Layer */
+.canvas-container {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  outline: none;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Floating UI Panels */
+.floating-panel {
+  position: absolute;
+  z-index: 10;
+  background-color: var(--panel-bg);
+  border: 2px solid var(--border-color);
+  border-radius: 14px;
+  box-shadow: var(--panel-shadow);
+  padding: 10px;
+  backdrop-filter: blur(10px);
+  transition: background-color var(--transition-speed), border-color var(--transition-speed), box-shadow var(--transition-speed);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Top Toolbar (Centered) */
+.top-toolbar {
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  height: 54px;
+  padding: 6px 10px;
+  max-width: 90vw;
+  overflow-x: auto;
+  scrollbar-width: none; /* Firefox */
+  flex-shrink: 0;
+}
+.top-toolbar::-webkit-scrollbar {
+  display: none; /* Chrome/Safari */
+}
+
+/* Properties Side Panel (Left) */
+.properties-panel {
+  top: 90px;
+  left: 18px;
+  flex-direction: column;
+  align-items: stretch;
+  width: 210px;
+  gap: 16px;
+  padding: 18px;
+}
+
+/* Status Panel (Top Right) */
+.status-panel {
+  top: 18px;
+  right: 18px;
+  height: 54px;
+  padding: 6px 12px;
+  gap: 12px;
+}
+
+/* Action/Undo Redo Panel (Bottom Left) */
+.history-panel {
+  bottom: 18px;
+  left: 18px;
+  height: 48px;
+  padding: 4px 8px;
+}
+
+/* Zoom/Pan Panel (Bottom Right) */
+.view-panel {
+  bottom: 18px;
+  right: 18px;
+  height: 48px;
+  padding: 4px 8px;
+}
+
+/* Toolbar Buttons */
+.tool-btn {
+  background: none;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  width: 38px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: var(--text-color);
+  transition: all 0.15s ease;
+  position: relative;
+}
+
+.tool-btn:hover {
+  background-color: var(--active-bg);
+  color: var(--accent-color);
+}
+
+.tool-btn.active {
+  background-color: var(--accent-light);
+  border-color: var(--accent-color);
+  color: var(--accent-color);
+}
+
+.tool-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* Divider inside panels */
+.panel-divider {
+  width: 2px;
+  height: 28px;
+  background-color: var(--border-color);
+  margin: 0 4px;
+}
+
+.panel-divider.horizontal {
+  width: 100%;
+  height: 2px;
+  margin: 8px 0;
+}
+
+/* Typography styles inside UI */
+.panel-title {
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+
+/* Color Palette Selector */
+.color-palette {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+
+.color-option {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  cursor: pointer;
+  border: 2px solid var(--border-color);
+  transition: transform 0.15s ease, border-color 0.15s ease;
+  position: relative;
+}
+
+.color-option:hover {
+  transform: scale(1.1);
+}
+
+.color-option.active {
+  border-color: var(--text-color);
+  transform: scale(1.05);
+  box-shadow: 0 0 0 2px var(--bg-color), 0 0 0 4px var(--text-color);
+}
+
+/* Property Groups */
+.property-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.property-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.property-row .tool-btn {
+  flex: 1;
+  height: 32px;
+}
+
+/* Styled switch or checkbox for fills */
+.fill-toggle-container {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 4px;
+}
+
+.fill-toggle-label {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* User Room Presence Indicator */
+.presence-badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  background-color: var(--active-bg);
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--accent-color);
+  border: 1px solid var(--accent-light);
+  cursor: pointer;
+}
+
+/* Connection Status Indicator */
+.connection-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background-color: var(--danger-color);
+}
+
+.connection-dot.online {
+  background-color: #66bb6a;
+  box-shadow: 0 0 8px rgba(102, 187, 106, 0.6);
+}
+
+/* Theme Toggle Button */
+.theme-toggle {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--text-color);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  border-radius: 50%;
+  transition: background-color 0.2s;
+}
+
+.theme-toggle:hover {
+  background-color: var(--active-bg);
+}
+
+/* Collaborative Remote Cursor Tags */
+.remote-cursor {
+  position: absolute;
+  pointer-events: none;
+  z-index: 5;
+  transition: transform 0.08s linear;
+}
+
+.cursor-pointer-icon {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 18px;
+  height: 18px;
+}
+
+.cursor-label {
+  position: absolute;
+  top: 15px;
+  left: 15px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  color: white;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+  font-family: var(--font-ui);
+}
+
+/* Room Details & User List Popover */
+.user-list-popover {
+  position: absolute;
+  top: 60px;
+  right: 0;
+  width: 200px;
+  background-color: var(--panel-bg);
+  border: 2px solid var(--border-color);
+  border-radius: 12px;
+  box-shadow: var(--panel-shadow);
+  padding: 12px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.user-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.user-avatar-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+/* Utility Zoom display text */
+.zoom-indicator {
+  font-size: 13px;
+  font-weight: 600;
+  padding: 0 8px;
+  min-width: 45px;
+  text-align: center;
+}
+
+/* Info Box / Help Alert */
+.help-btn {
+  color: var(--text-muted);
+}
+
+.help-btn:hover {
+  color: var(--text-color);
+}
+
+/* Transparent full-screen overlay — sits behind the textarea to catch outside clicks */
+.text-editor-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  cursor: default;
+  background: transparent;
+}
+
+/* Text editor textarea — sits above the overlay */
+.text-editor {
+  position: fixed;
+  z-index: 10;
+  background: rgba(255,255,255,0.92);
+  border: 2px dashed var(--accent-color);
+  border-radius: 4px;
+  outline: none;
+  overflow: auto;
+  resize: both;
+  font-family: var(--font-canvas);
+  font-size: 24px;
+  line-height: 1.4;
+  color: var(--text-color);
+  padding: 6px 10px;
+  margin: 0;
+  min-width: 120px;
+  min-height: 40px;
+  cursor: text;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.12);
+  pointer-events: all;
+}
+.dark-theme .text-editor {
+  background: rgba(30, 40, 38, 0.95);
+  color: var(--text-color);
+}
+
+/* Toast Notification for offline status */
+.toast-msg {
+  position: absolute;
+  bottom: 80px;
+  left: 50%;
+  transform: translateX(-50%);
+  background-color: var(--panel-bg);
+  border: 2px solid var(--border-color);
+  padding: 8px 16px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: var(--panel-shadow);
+  z-index: 100;
+  animation: fadeInUp 0.3s ease-out;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 15px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+/* Lobby / Landing Screen Styling */
+.lobby-container {
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background-color: var(--bg-color);
+  z-index: 10000;
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow-y: auto;
+  padding: 20px;
+}
+
+.lobby-card {
+  width: 100%;
+  max-width: 500px;
+  background-color: var(--panel-bg);
+  border: 2px solid var(--border-color);
+  border-radius: 20px;
+  padding: 32px;
+  box-shadow: var(--panel-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  color: var(--text-color);
+  font-family: var(--font-ui);
+}
+
+.lobby-logo {
+  font-size: 36px;
+  font-weight: 800;
+  color: var(--accent-color);
+  text-align: center;
+}
+
+.lobby-subtitle {
+  font-size: 14px;
+  color: var(--text-muted);
+  text-align: center;
+  margin-top: -10px;
+}
+
+.lobby-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.lobby-input-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lobby-label {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.lobby-input {
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 2px solid var(--border-color);
+  background-color: var(--bg-color);
+  color: var(--text-color);
+  font-size: 15px;
+  font-weight: 600;
+  outline: none;
+  font-family: var(--font-ui);
+  transition: border-color 0.2s;
+}
+
+.lobby-input:focus {
+  border-color: var(--accent-color);
+}
+
+.lobby-btn {
+  padding: 14px;
+  background-color: var(--accent-color);
+  color: white;
+  border: none;
+  border-radius: 10px;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.2s;
+  margin-top: 10px;
+}
+
+.lobby-btn:hover {
+  background-color: var(--accent-hover);
+}
+
+.lobby-divider {
+  height: 2px;
+  background-color: var(--border-color);
+}
+
+.lobby-details {
+  font-size: 13px;
+  color: var(--text-color);
+}
+
+.lobby-details h3 {
+  font-size: 14px;
+  font-weight: 700;
+  margin-bottom: 12px;
+  color: var(--text-color);
+}
+
+.lobby-details ul {
+  list-style-type: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0;
+}
+
+.lobby-details li {
+  position: relative;
+  padding-left: 16px;
+  line-height: 1.4;
+  color: var(--text-color);
+}
+
+.lobby-details li::before {
+  content: "•";
+  color: var(--accent-color);
+  font-weight: bold;
+  position: absolute;
+  left: 0;
+}
+
